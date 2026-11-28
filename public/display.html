@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Slideshow</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui;overflow:hidden}#i{width:100vw;height:100vh;object-fit:contain;display:none}#t{position:fixed;top:45%;width:100%;text-align:center;font-size:2rem}#b{position:fixed;bottom:1rem;left:1rem;font-size:1.5rem;background:#0008;padding:.3rem .8rem;border-radius:8px}</style></head><body>
+<div id="t">Waiting for photos… visit this site on your phone to upload.</div><img id="i"><div id="b"></div>
+<script>
+let secs=8,queue=[],idle=[],ix=0,timer;const img=document.getElementById('i'),b=document.getElementById('b'),t=document.getElementById('t');
+function show(it){if(!it){img.style.display='none';t.style.display='block';b.textContent='';return}t.style.display='none';img.src=it.url;img.style.display='block';b.textContent=it.label||''}
+function next(){clearTimeout(timer);let it=queue.shift();if(!it&&idle.length)it={url:idle[ix++%idle.length]};show(it);timer=setTimeout(next,it?secs*1000:3000)}
+async function refresh(){idle=await(await fetch('/api/photos/recent')).json()}
+(async()=>{secs=(await(await fetch('/api/config')).json()).slideSeconds;await refresh();next();
+const es=new EventSource('/api/events');es.onmessage=async e=>{const d=JSON.parse(e.data);if(d.removed){idle=idle.filter(u=>u!==d.removed);queue=queue.filter(i=>i.url!==d.removed);return}
+// New upload plays immediately, then the visitor's previous photos
+queue=[...d.photos.map(u=>({url:u,label:d.name})),...d.previous.map(u=>({url:u,label:d.name+' (earlier)'}))];next();refresh()}})();
+</script></body></html>
